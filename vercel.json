@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/pet.svg", "destination": "/api/pet" },
+    { "source": "/act", "destination": "/api/act" }
+  ]
+}
