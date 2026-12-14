@@ -1,5 +1,6 @@
 import { Redis } from "@upstash/redis";
 import { createHash } from "node:crypto";
+import { latestPushAt } from "./github";
 import {
   Action,
   COOLDOWN_SECONDS,
@@ -11,6 +12,9 @@ import {
 
 const redis = Redis.fromEnv();
 const STATE_KEY = "pet:state";
+const LAST_COMMIT_KEY = "pet:lastCommitAt";
+const COMMIT_CHECK_KEY = "pet:commitCheck";
+const COMMIT_CHECK_SECONDS = 120;
 
 const num = (v: unknown, fallback: number): number => {
   const n = Number(v);
@@ -63,4 +67,36 @@ export async function commitAction(
   tx.hincrby(STATE_KEY, "xp", xpGain);
   tx.hincrby(STATE_KEY, "totalClicks", 1);
   await tx.exec();
+}
+
+export async function restoreNeeds(now: number = Date.now()): Promise<void> {
+  await redis.hset(STATE_KEY, {
+    hunger: 100,
+    happiness: 100,
+    cleanliness: 100,
+    lastInteractionAt: now,
+    lastActionType: "commit",
+  });
+}
+
+export async function syncCommits(now: number = Date.now()): Promise<void> {
+  const gate = await redis.set(COMMIT_CHECK_KEY, 1, {
+    nx: true,
+    ex: COMMIT_CHECK_SECONDS,
+  });
+  if (gate !== "OK") return;
+
+  const username = process.env.GITHUB_USERNAME ?? "setlors";
+  const latest = await latestPushAt(username, process.env.GITHUB_TOKEN);
+  if (latest === null) return;
+
+  const seenRaw = await redis.get<number>(LAST_COMMIT_KEY);
+  if (seenRaw === null || seenRaw === undefined) {
+    await redis.set(LAST_COMMIT_KEY, now);
+    return;
+  }
+  if (latest > Number(seenRaw)) {
+    await redis.set(LAST_COMMIT_KEY, latest);
+    await restoreNeeds(now);
+  }
 }

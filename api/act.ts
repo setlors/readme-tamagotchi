@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { acquireCooldown, commitAction } from "../lib/db";
+import { acquireCooldown, commitAction, syncCommits } from "../lib/db";
 import { isAction } from "../lib/gameLogic";
 
 function clientIp(req: VercelRequest): string {
@@ -20,6 +20,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     const raw = req.query.type;
     const type = Array.isArray(raw) ? raw[0] : raw;
     if (req.method === "GET" && isAction(type)) {
+      await syncCommits().catch((err) =>
+        console.error("syncCommits failed", err),
+      );
       if (await acquireCooldown(clientIp(req))) {
         await commitAction(type);
       }

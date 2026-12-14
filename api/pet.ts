@@ -1,5 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
-import { loadState } from "../lib/db";
+import { loadState, syncCommits } from "../lib/db";
 import { initialState } from "../lib/gameLogic";
 import { renderPet } from "../lib/svgRenderer";
 
@@ -10,6 +10,9 @@ export default async function handler(
   const now = Date.now();
   let state = initialState(now);
   try {
+    await syncCommits(now).catch((err) =>
+      console.error("syncCommits failed", err),
+    );
     state = await loadState(now);
   } catch (err) {
     console.error("loadState failed", err);
