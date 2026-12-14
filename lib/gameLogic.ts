@@ -14,7 +14,7 @@ export interface PetState {
 
 export const DECAY_PER_HOUR = { hunger: 5, happiness: 3, cleanliness: 2 };
 export const REACTION_MS = 15_000;
-export const COOLDOWN_SECONDS = 10;
+export const COOLDOWN_SECONDS = 1;
 export const SAD_THRESHOLD = 30;
 export const STAGE_XP: Record<Exclude<Stage, "egg">, number> = {
   baby: 20,
